@@ -1,0 +1,24 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Delay Desk Oracle",
+  "description": "Reads ADS-B (OpenSky) and the FAA NAS feed, requires two independent sources to agree, and publishes hashed evidence bundles with each verdict.",
+  "version": "0.1.0",
+  "url": "http://localhost:8787/agents/oracle.json",
+  "skills": [
+    {
+      "id": "resolve-delay",
+      "name": "Resolve flight delay",
+      "description": "Returns DELAYED/ON_TIME/CANCELLED/REVIEW/NO_DATA with an evidence hash."
+    }
+  ],
+  "capabilities": {
+    "extensions": []
+  },
+  "supportedInterfaces": [
+    {
+      "url": "http://localhost:8787/api",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}
