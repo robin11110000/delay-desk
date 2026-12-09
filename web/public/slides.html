@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delay Desk · Slides</title>
+<style>
+:root{--bg:#0b1220;--bg2:#111a2e;--ink:#eef2fb;--mut:#9aa8c7;--acc:#6ea8ff;--acc2:#7ee0c3;--warn:#ffcf70;--line:#24324f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#05080f;color:var(--ink);font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif}
+.deck{position:fixed;inset:0;display:grid;place-items:center}
+.slide{position:absolute;width:1280px;height:720px;background:radial-gradient(900px 500px at 85% -10%,#1a2c55 0,transparent 60%),linear-gradient(180deg,var(--bg),var(--bg2));border:1px solid var(--line);border-radius:18px;padding:64px 76px;display:none;flex-direction:column;transform-origin:center;overflow:hidden}
+.slide.on{display:flex}
+.kick{color:var(--acc2);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:15px;margin-bottom:14px}
+h1{font-size:68px;line-height:1.05;margin:0 0 20px;letter-spacing:-1.5px}h2{font-size:44px;line-height:1.1;margin:0 0 26px;letter-spacing:-.8px}
+h1 em,h2 em{font-style:normal;color:var(--acc)}
+p{font-size:23px;line-height:1.5;color:#cfd8ec;margin:0 0 14px}.mut{color:var(--mut)}
+.grid{display:grid;gap:22px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+.card b{display:block;font-size:21px;margin-bottom:6px}.card span{font-size:17.5px;line-height:1.45;color:#bfcbe6}
+.num{font-size:44px;font-weight:800;color:var(--acc);letter-spacing:-1px}
+ul{margin:0;padding-left:26px}li{font-size:22px;line-height:1.5;color:#cfd8ec;margin-bottom:8px}
+.flow{display:flex;align-items:stretch;gap:10px;margin-top:6px}.flow .card{flex:1;padding:16px 16px}.flow .card b{font-size:17px}.flow .card span{font-size:15px}.ar{align-self:center;color:var(--acc);font-size:26px}
+.tag{display:inline-block;padding:4px 12px;border-radius:99px;border:1px solid var(--line);font-size:15px;color:var(--mut);margin:0 8px 8px 0}
+.ok{color:var(--acc2)}.wr{color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:19px}td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:600}
+.foot{margin-top:auto;display:flex;justify-content:space-between;color:var(--mut);font-size:14px}
+.quote{font-size:30px;line-height:1.4;color:#e8eefc;border-left:4px solid var(--acc);padding-left:24px;margin:10px 0 20px}
+code{background:#0e1830;border:1px solid var(--line);padding:2px 8px;border-radius:6px;font-size:.85em;color:#b9d2ff}
+.hint{position:fixed;bottom:10px;right:16px;color:#5a6a8f;font-size:13px}
+@media print{.slide{display:flex!important;position:relative;page-break-after:always}.hint{display:none}}
+</style></head><body>
+<div class="deck" id="deck">
+
+<section class="slide on">
+ <div class="kick">Concordium Trusted Agents Hackathon</div>
+ <h1>Delay Desk<br><em>Flight-delay cover you can audit.</em></h1>
+ <p style="max-width:860px">Three registered AI agents price the risk, watch the aircraft and pay you automatically if your flight lands late. Every payment, decision and identity check can be verified on Concordium.</p>
+ <div style="margin-top:22px"><span class="tag">Agent Registry</span><span class="tag">Verify and Access (ZK)</span><span class="tag">x402</span><span class="tag">Sponsored transactions</span><span class="tag">On-chain anchoring</span></div>
+ <div class="foot"><span>github.com/robin11110000/delay-desk</span><span>delay-desk.vercel.app</span></div>
+</section>
+
+<section class="slide">
+ <div class="kick">The problem, as a person</div>
+ <h2>You are on the tarmac. The delay is already costing you.</h2>
+ <div class="quote">“My connection leaves at 18:40. The plane lands at 18:35. Nobody tells me what I get if it doesn’t.”</div>
+ <div class="grid g3">
+  <div class="card"><b>Claims are slow</b><span>Delay compensation usually means forms, evidence and weeks of waiting, and you often don’t get it.</span></div>
+  <div class="card"><b>Black-box decisions</b><span>You rarely see why a claim was approved or refused, or who decided.</span></div>
+  <div class="card"><b>Agents need trust</b><span>If software agents sell and settle cover, someone must be accountable for them.</span></div>
+ </div>
+</section>
+
+<section class="slide">
+ <div class="kick">The idea</div>
+ <h2>Parametric cover with an <em>objective trigger</em>, run by accountable agents.</h2>
+ <div class="grid g3" style="margin-top:6px">
+  <div class="card"><b>1 · Forecaster agent</b><span>Estimates the probability of delay from live position, speed and FAA airport status. Its record is scored (Brier) per owner account, so it can’t reset by changing names.</span></div>
+  <div class="card"><b>2 · Oracle agent</b><span>Watches the aircraft on two independent ADS-B networks plus the FAA feed. A delay only counts if two sources agree. Otherwise it goes to review, never a guess.</span></div>
+  <div class="card"><b>3 · Underwriter agent</b><span>Quotes a price, takes payment over x402, issues the policy and pays out or refunds on chain, within hard exposure limits.</span></div>
+ </div>
+ <p style="margin-top:24px">The trigger is measured, not argued. The terms are hashed and anchored before the flight lands, so the rules can’t change afterwards.</p>
+</section>
+
+<section class="slide">
+ <div class="kick">How it works for the traveller</div>
+ <h2>Five steps. Your own wallet. No claim form.</h2>
+ <div class="flow">
+  <div class="card"><b>Connect</b><span>Concordium wallet on testnet</span></div><div class="ar">›</div>
+  <div class="card"><b>Prove 18+</b><span>Zero-knowledge proof; no birth date shared</span></div><div class="ar">›</div>
+  <div class="card"><b>Get a quote</b><span>Live route, ETA, FAA, two forecasts, premium, payout</span></div><div class="ar">›</div>
+  <div class="card"><b>Pay</b><span>HTTP 402 challenge; sponsored transfer, no fee for you</span></div><div class="ar">›</div>
+  <div class="card"><b>Get paid</b><span>Late landing pays automatically; every step has an explorer link</span></div>
+ </div>
+ <p style="margin-top:30px" class="mut">A late flight pays the traveller from the desk. On time pays nothing. Disagreeing sources or no data refund the premium.</p>
+</section>
+
+<section class="slide">
+ <div class="kick">Technical implementation</div>
+ <h2>Where Concordium is doing real work</h2>
+ <table>
+  <tr><th style="width:30%">Concordium feature</th><th>What it does in Delay Desk</th></tr>
+  <tr><td><b>Agent Registry (CIS-8004) + badge</b></td><td>The three agents are registered with cards; the app checks owner, status and that the card hash equals the on-chain hash.</td></tr>
+  <tr><td><b>Verify and Access (ZK)</b></td><td>Buyers prove age 18+ from their wallet; the desk anchors the request, verifies the proof with the SDK and anchors the audit record.</td></tr>
+  <tr><td><b>x402</b></td><td>The API answers <code>402</code> with payee, amount and a memo; the client pays; the server verifies the payment from the chain and binds it to the quote.</td></tr>
+  <tr><td><b>Sponsored transactions</b></td><td>The desk co-signs and pays the network fee, so buyers need no spare CCD.</td></tr>
+  <tr><td><b>register_data anchoring</b></td><td>Policy terms, evidence bundles and identity checks are written to chain.</td></tr>
+  <tr><td><b>Audit log (EU AI Act Art. 12 style)</b></td><td>Every automated decision that moved money is in a hash-chained log whose hashes are anchored.</td></tr>
+ </table>
+</section>
+
+<section class="slide">
+ <div class="kick">Technical implementation</div>
+ <h2>Built so the money logic can’t be talked into things</h2>
+ <div class="grid g2">
+  <div class="card"><b>Payments are read from the chain</b><span>Sender, payee, amount and memo are checked on chain; a payment can buy one policy only. Quotes are signed and expire; changing the price invalidates them.</span></div>
+  <div class="card"><b>Two sources or no verdict</b><span>Touchdown is detected per source (adsb.lol, OpenSky). They must agree within 10 minutes and FAA data must corroborate; otherwise review, then refund.</span></div>
+  <div class="card"><b>No double payout</b><span>Settlement claims a policy with a version-checked write before paying; a racing worker fails instead of paying twice. Storage writes are compare-and-set.</span></div>
+  <div class="card"><b>Tested</b><span>35 automated tests: verdict rules, touchdown, payment verification, ZK request, sponsored signing, the full purchase and settlement lifecycle, risk limits and race conditions.</span></div>
+ </div>
+ <p class="mut" style="margin-top:20px;font-size:18px">React + Vite front end · one serverless API · Concordium web SDK 12 · Upstash Redis · GitHub Actions for the 5-minute settlement tick.</p>
+</section>
+
+<section class="slide">
+ <div class="kick">Why it can work as a business</div>
+ <h2>The economics are simple and inspectable</h2>
+ <div class="grid g2">
+  <div>
+   <p><b>Premium = expected loss × loading.</b> For a 20 CCD payout at 30% delay probability and a 15% loading:</p>
+   <table><tr><td>Expected payout</td><td><b>6.00</b></td></tr><tr><td>Premium charged</td><td><b>6.90</b></td></tr><tr><td>Margin if the forecast is right</td><td class="ok"><b>0.90 (13%)</b></td></tr></table>
+   <p class="mut" style="margin-top:12px;font-size:18px">Illustrative arithmetic from the pricing code, not a market claim. A real product needs real loss data.</p>
+  </div>
+  <div class="card"><b>Revenue and distribution</b><span>Margin on each policy, sold where the pain is: inside airline and travel-booking checkouts and travel apps through the same API, with the agents as the underwriting and claims back end.</span>
+  <b style="margin-top:14px">Why the trust layer is the product</b><span>Insurers and regulators need to know who is accountable for automated decisions. Registered agents, anchored terms and an audit log make that answerable.</span></div>
+ </div>
+</section>
+
+<section class="slide">
+ <div class="kick">Managing the risk</div>
+ <h2>The desk is the counterparty, so it is capped</h2>
+ <div class="grid g2">
+  <div class="card"><b>Exposure limits</b><span>Open payouts capped at 60% of the desk balance, with a reserve floor. Quotes are refused when a limit would be crossed.</span></div>
+  <div class="card"><b>Correlated risk</b><span>Storms and ground stops delay many flights at once, so open policies per destination airport are capped.</span></div>
+  <div class="card"><b>Informed buyers</b><span>A purchase cutoff before landing and a per-wallet limit reduce buying on flights that already look late.</span></div>
+  <div class="card"><b>Visibility</b><span>The app shows balance, worst case, capacity left, airport concentration and the realised loss ratio.</span></div>
+ </div>
+</section>
+
+<section class="slide">
+ <div class="kick">Path to mainnet</div>
+ <h2>From testnet demo to a regulated product</h2>
+ <ul>
+  <li><b>Data:</b> add a licensed schedule feed as a third source so delay is measured against your ticket, and train forecasters on historical on-time data.</li>
+  <li><b>Settlement:</b> move premiums into Protocol-Level Locks when live, so reserves are ring-fenced at protocol level, and offer PLT stablecoin payment.</li>
+  <li><b>Regulation:</b> operate through a licensed carrier or MGA; insurance distribution rules differ by jurisdiction.</li>
+  <li><b>Agents:</b> register on mainnet with badges; make the underwriter decide with explained, anchored reasoning.</li>
+  <li><b>Platform:</b> database instead of one document, rate limiting, monitoring.</li>
+ </ul>
+</section>
+
+<section class="slide">
+ <div class="kick">Honest status</div>
+ <h2>What is done, and what is not</h2>
+ <div class="grid g2">
+  <div class="card"><b class="ok">Done</b><span>Complete product code and UI; 35 passing tests; judge guide; deployment on Vercel; risk controls and solvency view; documentation.</span></div>
+  <div class="card"><b class="wr">Not yet</b><span>The live deployment is not configured (no funded desk wallet, agents not registered, no durable storage), so the full on-chain flow has not run end to end on testnet. There is no recorded demo yet.</span></div>
+ </div>
+ <p style="margin-top:22px">We would rather say this plainly than show a simulation. Setup is one wallet export and five environment variables, documented in <code>DEPLOY.md</code>.</p>
+</section>
+
+<section class="slide">
+ <div class="kick">Thank you</div>
+ <h1>Delay Desk<br><em>Cover that shows its work.</em></h1>
+ <p>Code: <b>github.com/robin11110000/delay-desk</b></p>
+ <p>App: <b>delay-desk.vercel.app</b> · Judge guide: README, “For judges”</p>
+</section>
+
+</div>
+<div class="hint">← → to navigate · F for fullscreen</div>
+<script>
+const S=[...document.querySelectorAll('.slide')];let i=Math.max(0,Math.min(S.length-1,(+location.hash.slice(1)||1)-1));
+function fit(){const k=Math.min(innerWidth/1300,innerHeight/740);S.forEach(s=>s.style.transform='scale('+k+')')}
+function show(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,j)=>s.classList.toggle('on',j===i));history.replaceState(null,'','#'+(i+1))}
+addEventListener('resize',fit);fit();show(i);
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))show(i+1);if(['ArrowLeft','PageUp','Backspace'].includes(e.key))show(i-1);if(e.key==='f')document.documentElement.requestFullscreen?.()});
+document.getElementById('deck').addEventListener('click',e=>show(e.clientX>innerWidth/2?i+1:i-1));
+</script></body></html>
