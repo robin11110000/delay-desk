@@ -2,8 +2,8 @@ import { getJson } from '../lib/http.mjs';
 import { config } from '../config.mjs';
 
 /** Thin client for the hosted Concordium Agent Registry REST service (no auth, rate limited). */
-export async function checkBadge(idOrAccount, network = config.network) {
-  return getJson(`${config.registryUrl}/v1/check-badge/${encodeURIComponent(idOrAccount)}?network=${network}`, { ttlMs: 30_000 });
+export async function checkBadge(idOrAccount, network) {
+  return getJson(`${config.registryUrl}/v1/check-badge/${encodeURIComponent(idOrAccount)}${network ? '?network=' + network : ''}`, { ttlMs: 30_000 });
 }
 export async function verifyAgentCard(badge, network = config.network) {
   return getJson(`${config.registryUrl}/v1/verify-agent-card/${encodeURIComponent(badge)}?network=${network}`, { ttlMs: 30_000 });

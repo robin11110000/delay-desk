@@ -1,51 +1,42 @@
 /**
- * Pure verdict logic. Everything the rules depend on is in `terms` (which are hashed and
- * anchored when the policy is issued), so a verdict can be re-derived by anyone from the evidence.
+ * Pure verdict logic. Everything the rules depend on is in `terms` (which are hashed and anchored when the policy is
+ * issued), so a verdict can be re-derived by anyone from the evidence.
  *
- * terms: { scheduledArrivalMs, thresholdMin, resolution:{ taxiAllowanceMin, toleranceMin, minSources,
- *          requireFaaCorroboration, noDataRefundAfterHours } }
- * obs:   { adsb?:{touchdownMs}, schedule?:{actualTouchdownMs, status}, faaDestSeverityMin? }
+ * terms: { baselineArrivalMs, thresholdMin, resolution:{ taxiAllowanceMin, toleranceMin, minSources,
+ *          requireFaaCorroboration, noDataRefundAfterHours, reviewRefundAfterHours } }
+ * obs:   { sources: [{ source, touchdownMs }], status?: 'Canceled'..., faaDestSeverityMin?: number }
+ * baselineArrivalMs is the predicted ARRIVAL (touchdown + taxi allowance) recorded when the policy was issued.
  */
 export const STATES = ['PENDING', 'DELAYED', 'ON_TIME', 'CANCELLED', 'REVIEW', 'NO_DATA'];
+export const FINAL_STATES = ['DELAYED', 'ON_TIME', 'CANCELLED', 'NO_DATA'];
+const round1 = (x) => Math.round(x * 10) / 10;
 
 export function computeVerdict({ terms, obs, nowMs = Date.now() }) {
   const r = terms.resolution;
+  const base = terms.baselineArrivalMs;
   const taxi = (r.taxiAllowanceMin ?? 8) * 60_000;
-  const sched = terms.scheduledArrivalMs;
-  const measurements = [];
-  if (obs.adsb?.touchdownMs) measurements.push({ source: 'opensky-adsb', arrivalMs: obs.adsb.touchdownMs + taxi });
-  if (obs.schedule?.actualTouchdownMs) measurements.push({ source: 'schedule-api', arrivalMs: obs.schedule.actualTouchdownMs + taxi });
-  const base = { measurements: measurements.map((m) => ({ ...m, delayMin: round1((m.arrivalMs - sched) / 60_000) })), thresholdMin: terms.thresholdMin };
+  const minSources = r.minSources ?? 2, tol = r.toleranceMin ?? 10;
+  const measurements = (obs.sources || []).filter((s) => s.touchdownMs).map((s) => ({ source: s.source, inferred: !!s.inferred, arrivalMs: s.touchdownMs + taxi, delayMin: round1((s.touchdownMs + taxi - base) / 60_000) }));
+  const out = { measurements, thresholdMin: terms.thresholdMin };
 
-  if (obs.schedule?.status && /cancel/i.test(obs.schedule.status)) {
-    return { ...base, state: 'CANCELLED', delayMinutes: null, reason: 'schedule source reports the flight cancelled' };
-  }
+  if (obs.status && /cancel/i.test(obs.status)) return { ...out, state: 'CANCELLED', delayMinutes: null, reason: 'flight reported cancelled' };
+
+  const noData = nowMs > base + (r.noDataRefundAfterHours ?? 24) * 3_600_000;
+  const reviewExpired = nowMs > base + (r.reviewRefundAfterHours ?? 6) * 3_600_000;
   if (measurements.length === 0) {
-    const deadline = sched + (r.noDataRefundAfterHours ?? 24) * 3_600_000;
-    return nowMs > deadline
-      ? { ...base, state: 'NO_DATA', delayMinutes: null, reason: `no arrival observed within ${r.noDataRefundAfterHours ?? 24}h of scheduled arrival: premium refunded` }
-      : { ...base, state: 'PENDING', delayMinutes: null, reason: 'flight not yet observed arriving' };
+    return noData ? { ...out, state: 'NO_DATA', delayMinutes: null, reason: `no arrival observed within ${r.noDataRefundAfterHours ?? 24}h: premium refunded` }
+                  : { ...out, state: 'PENDING', delayMinutes: null, reason: 'flight has not been observed arriving yet' };
   }
-  if (measurements.length < (r.minSources ?? 2)) {
-    return { ...base, state: 'REVIEW', delayMinutes: null, reason: `policy requires ${r.minSources ?? 2} independent sources, only ${measurements.length} available` };
-  }
-  let delay;
-  if (measurements.length >= 2) {
-    const [a, b] = measurements;
-    const gap = Math.abs(a.arrivalMs - b.arrivalMs) / 60_000;
-    if (gap > (r.toleranceMin ?? 10)) {
-      return { ...base, state: 'REVIEW', delayMinutes: null, reason: `sources disagree by ${round1(gap)} min (tolerance ${r.toleranceMin ?? 10})` };
-    }
-    delay = (a.arrivalMs + b.arrivalMs) / 2 - sched;
-  } else {
-    delay = measurements[0].arrivalMs - sched;
-  }
-  const delayMinutes = round1(delay / 60_000);
-  if (delayMinutes < terms.thresholdMin) return { ...base, state: 'ON_TIME', delayMinutes, reason: `delay ${delayMinutes} min is below the ${terms.thresholdMin} min threshold` };
-  if (measurements.length === 1 && r.requireFaaCorroboration && !(obs.faaDestSeverityMin > 0)) {
-    return { ...base, state: 'REVIEW', delayMinutes, reason: 'single-source delay without FAA airport-delay corroboration at the destination' };
-  }
-  return { ...base, state: 'DELAYED', delayMinutes, reason: `delay ${delayMinutes} min meets the ${terms.thresholdMin} min threshold` };
-}
+  const review = (reason, delayMinutes = null) => reviewExpired
+    ? { ...out, state: 'NO_DATA', delayMinutes: null, reason: `${reason}; still unresolved after ${r.reviewRefundAfterHours ?? 6}h so the premium is refunded` }
+    : { ...out, state: 'REVIEW', delayMinutes, reason };
 
-const round1 = (x) => Math.round(x * 10) / 10;
+  if (measurements.length < minSources) return review(`policy needs ${minSources} independent sources, ${measurements.length} observed so far`);
+  const arr = measurements.map((m) => m.arrivalMs);
+  const gap = (Math.max(...arr) - Math.min(...arr)) / 60_000;
+  if (gap > tol) return review(`sources disagree by ${round1(gap)} min (tolerance ${tol})`);
+  const delayMinutes = round1((arr.reduce((a, b) => a + b, 0) / arr.length - base) / 60_000);
+  if (delayMinutes < terms.thresholdMin) return { ...out, state: 'ON_TIME', delayMinutes, reason: `arrived ${delayMinutes} min vs predicted, below the ${terms.thresholdMin} min threshold` };
+  if (r.requireFaaCorroboration && measurements.length < 2 && !(obs.faaDestSeverityMin > 0)) return review('single-source delay without FAA corroboration', delayMinutes);
+  return { ...out, state: 'DELAYED', delayMinutes, reason: `arrived ${delayMinutes} min after the prediction, meeting the ${terms.thresholdMin} min threshold` };
+}

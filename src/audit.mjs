@@ -1,10 +1,9 @@
 import { hashObject } from './lib/hash.mjs';
 
 /**
- * Append-only, hash-chained audit log. Each entry commits to the previous entry's hash, so any edit
- * or deletion breaks the chain. The head hash is what gets anchored on Concordium (register_data),
- * which gives a timestamped, tamper-evident record of every automated decision that moved money.
- * This is the building block for EU AI Act Article 12 style record keeping.
+ * Append-only, hash-chained audit log. Each entry commits to the previous entry's hash, so any edit or deletion breaks
+ * the chain. Hashes (policy terms, evidence bundles, the chain head) are anchored on Concordium with register_data,
+ * which gives a timestamped, tamper-evident record of every automated decision that moved money (EU AI Act Art. 12 style).
  */
 export class AuditLog {
   constructor(store) { this.store = store; }
@@ -15,11 +14,9 @@ export class AuditLog {
     const body = { seq: this.entries.length + 1, ts: new Date().toISOString(), actor, action, ref, detail, prev: this.head() };
     const entry = { ...body, hash: hashObject(body) };
     this.entries.push(entry);
-    this.store.save();
-    return entry;
+    return entry; // caller persists with store.save()
   }
 
-  /** Re-derives every hash. Returns { ok, brokenAt }. */
   verify() {
     let prev = null;
     for (const e of this.entries) {

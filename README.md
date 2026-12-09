@@ -1,67 +1,64 @@
 # Delay Desk
 
-**An accountable agent market for flight delays, built on Concordium.**
+**Flight-delay cover from verified AI agents, paid from your own Concordium wallet.**
 
-Four software agents (traveller, forecaster, oracle, underwriter) trade parametric delay cover. Every agent is meant to be registered in the Concordium Agent Registry and carry a *Verified by Concordium* badge, so a counterparty can check who is behind it before money moves. This is **parametric delay cover plus probabilistic forecasting**: a fixed payout if a flight is delayed past a threshold, decided by an oracle from independent data. It is not a wagering product.
+Pick a flight that is in the air right now. A **forecaster agent** prices the risk, an **oracle agent** watches the aircraft on two independent ADS-B networks (adsb.lol and OpenSky) plus the FAA feed, and an **underwriter agent** sells you cover and pays you automatically if the plane lands late. Each agent is registered in the Concordium Agent Registry, so you can check who is accountable before you pay. It is parametric insurance with an objectively measured trigger, not a wager.
 
-## Status: what is real and what is not
+> **Live app:** see the link in the repository description or `SUBMISSION.md`. **Testnet only.**
 
-| Part | State |
+## For judges: try it in 5 minutes
+
+**You need:** Chrome/Brave/Edge, the **Concordium Wallet for Web** extension set to **Testnet**, and a testnet account with some CCD.
+
+1. **Wallet.** Install the extension, create a wallet, pick Testnet, create an account. In the wallet: *Accounts -> your account -> Activity -> Request CCD* gives a one-time 20,000 test CCD. (Judges who already hold a testnet account can use it.)
+2. **Open the app** and press **Connect wallet**. The header shows your account.
+3. **Prove 18+ with zero knowledge.** Press the button; your wallet shows the request and returns a proof. We learn only "yes". The request and the audit record are anchored on chain (links appear).
+4. **Pick a flight** from the live list. Choose one landing in **12 to 40 minutes** to see the whole loop. Choose a threshold (how many minutes late counts).
+5. **Get a quote.** You see the live route and ETA, FAA conditions, both forecasters' probabilities, the premium, the payout and the terms hash.
+6. **Pay.** The app shows the **HTTP 402** challenge from the underwriter, then your wallet asks you to sign a **sponsored transfer** (the desk pays the network fee). The server reads the transaction from the chain, checks sender, payee, amount and a memo that binds it to this quote, issues the policy and anchors its terms hash.
+7. **Watch it resolve** under **My policies**. The oracle samples the aircraft every 5 minutes (or press **Check the aircraft now**). Outcomes: *late* pays you on chain; *on time* pays nothing; sources that disagree go to *review*; no data refunds the premium. Every payment, anchor and payout links to CCDScan.
+8. **Verify the agents** under **Agents & audit**: registry status, the card hash against the chain, the forecaster leaderboard (Brier score per owner), anchors and the hash-chained audit log.
+
+*Stuck?* The **Judge guide** tab has a *browser self-test* (checks the SDK, the payment and identity objects, and wallet detection) and a *deployment health* table. If a flight shows no ETA, refresh the list.
+
+## What is on chain
+
+| Concordium feature | How Delay Desk uses it |
 |---|---|
-| Live data: OpenSky ADS-B states, FAA NAS airport status, adsbdb routes | **Working**, tested against the live services |
-| Oracle verdict logic (two-source agreement, tolerance, FAA corroboration, no-data refund) | **Working**, unit tested |
-| Forecasters, Brier scoring, per-owner roll-up, calibration | **Working**, unit tested |
-| x402 flow (HTTP 402, pay first, retry with `X-PAYMENT` tx hash) | **Working**; on-chain verification is implemented and unit-tested against the SDK event types, **not yet exercised against a real testnet transfer** |
-| Hash-chained audit log | **Working**, tamper test included |
-| `register_data` anchoring and sponsored token transfer | **Implemented and tested offline** (transaction building and signing). **Not yet submitted to testnet.** |
-| Agent Registry badge check (`/api/agents`) | **Working** against the hosted registry; **our own agents are not registered yet** |
-| ZK age / jurisdiction gate (Verify and Access) | **Not implemented** (design in `docs/ARCHITECTURE.md`) |
-| Settlement transfers (payout/refund) | Decided and recorded, **not yet executed on chain** |
-| Schedule source (second independent source) | Needs `AERODATABOX_KEY`; without it the oracle returns `REVIEW`, never a guessed verdict |
+| **Agent Registry (CIS-8004) + Verified by Concordium badge** | Oracle, underwriter and forecaster are registered agents; the app verifies them live against the hosted registry (owner, Active, card hash equals on-chain `metadata_hash`). |
+| **Verify and Access (ZK proofs)** | Buying requires a zero-knowledge proof of age >= 18 (optionally EU residency). The desk anchors the verification request, verifies the wallet's presentation with the SDK and anchors the audit record. |
+| **x402 payments** | `POST /api/policy` answers `402` with payee, amount and memo; the client pays on chain, retries with `X-PAYMENT` (tx hash); the server verifies from the chain, binds payment to quote, rejects replays. |
+| **Sponsored transactions** | The desk co-signs and pays the fee for the buyer's payment (protocol-level sponsoring). Buyers need no spare CCD for fees. |
+| **`register_data` anchoring** | Policy terms hash, evidence-bundle hash and identity checks are written to chain. |
+| **Real settlement** | Payouts and refunds are on-chain transfers from the desk account (CCD by default, a PLT if configured). |
+| **Owner roll-up** | Forecaster records are scored (Brier) per owner account, so dropping a bad agent cannot reset its record. |
+| **EU AI Act Art. 12 style logging** | Every automated decision that moved money is in a hash-chained audit log whose hashes are anchored on chain. |
 
-The remaining on-chain steps need a Concordium testnet account with a verified identity and faucet funds, which have to be created by the account owner in their own wallet. See "Finishing the on-chain steps".
+## How a policy resolves
 
-## Run it
+- The **baseline** is the touchdown time predicted from live position and speed when you buy (plus an 8 minute taxi allowance). Cover pays if the aircraft lands at least *threshold* minutes after that.
+- Touchdown is detected from each ADS-B source separately (airborne to on-ground near the destination; if coverage ends low and near the airport, landing is inferred and flagged).
+- **Two sources must agree** within 10 minutes. Otherwise `REVIEW`; an unresolved review refunds the premium after 6 hours; no observation within 24 hours refunds it too. A single-source delay without FAA corroboration never pays silently.
+- The terms (including these rules) are hashed and anchored when the policy is issued, so the rules cannot change afterwards.
 
+## Honest limits
+- Forecasters are simple, transparent heuristics (a prior plus FAA delays); the accountability pipeline is the point.
+- ADS-B is community data: coverage gaps are handled conservatively (review/refund) but not eliminated. Scheduled-time data has no open source, hence the ETA-at-purchase baseline.
+- Quotes are signed (HMAC) and short lived; identity passes bind to the wallet that proved them in this browser session.
+- Testnet CCD has no value. Protocol-Level Locks (escrow) are on Concordium's roadmap, not live; the desk pays from its own account.
+- Custom PLTs need issuance by the Concordium team and many testnet PLTs have allow lists, so CCD is the default asset; PLT support is built in (`PAYMENT_ASSET=PLT`).
+
+## Run it yourself
 ```
 npm install
-cp .env.example .env     # set UNDERWRITER_ACCOUNT etc.
-npm test                 # 15 tests
-npm start                # http://localhost:8787
+cp .env.example .env      # see DEPLOY.md for every value
+npm test                  # 31 tests: verdict rules, touchdown, payments, ZK request, sponsoring, full lifecycle with a stubbed chain
+npm run build && npm start   # http://localhost:8787
+npm run doctor            # checks wallet, funds, storage, registry, agents
 ```
+Deploy to Vercel: see **DEPLOY.md**. Architecture: `docs/ARCHITECTURE.md`.
 
-Try `GET /api/quote?flight=UA1998&thresholdMin=60` with any currently airborne US flight (callsigns like `UAL1234` map to `UA1234`).
-
-## How a policy works
-
-1. Quote: the forecaster agent gives P(delay >= threshold) from live FAA delays and ETA; the underwriter prices `P x payout x 1.15`.
-2. Buy: `POST /api/policy` returns **402** with payee, token and amount. The traveller pays in a PLT stablecoin, retries with `X-PAYMENT`. The server looks the transaction up on chain; the same payment cannot buy two policies.
-3. Terms (flight, scheduled arrival, threshold, resolution rules) are canonicalised and hashed. That hash is the policy identity.
-4. Track: ADS-B samples are recorded; touchdown is the first on-ground sample near the destination after an airborne one.
-5. Resolve: arrival = touchdown + taxi allowance. Two sources must agree within tolerance, otherwise the verdict is `REVIEW`. No arrival within 24 h of schedule refunds the premium.
-6. Evidence bundle is hashed; verdict, evidence hash and settlement decision are appended to the audit chain, whose head is anchored on Concordium.
-
-## Concordium integration
-
-- **Agent Registry (CIS-8004) and badge**: counterparties verify agents via the hosted registry (`src/registry/client.mjs`): badge resolves, status Active, card hash equals on-chain `metadata_hash`. Agent cards are built by `npm run cards`.
-- **x402 on Concordium** with a **PLT stablecoin** for premiums and payouts (`src/x402`, `src/chain/payments.mjs`).
-- **Sponsored transactions** so a traveller needs no CCD (`src/chain/sponsor.mjs`, from Concordium's sponsor-service tutorial).
-- **`register_data` anchoring** of audit heads and evidence hashes (`src/chain/anchor.mjs`).
-- **Owner roll-up** of forecaster performance, so abandoning an agent cannot launder its record (`src/forecaster/scoring.mjs`).
-- Audit trail shaped for EU AI Act Article 12 style record keeping.
-
-## Finishing the on-chain steps
-
-1. Create a testnet account with Concordium ID in the Concordium wallet; get CCD and EUDemo from the faucet.
-2. Register the three agents in the Agent Registry (MCP `build_agent_card` / `build_register` produce sign-ready payloads), host `agents/*.json` at `BASE_URL`, and set `BADGE_*`.
-3. Set `UNDERWRITER_ACCOUNT`, export the wallet to `ANCHOR_WALLET_FILE` / `SPONSOR_WALLET_FILE` (never commit these), then `npm run anchor`.
-
-## Limits and honesty notes
-
-- Scheduled times have no open source; production needs a licensed schedule API.
-- OpenSky anonymous access is rate limited, and ADS-B callsigns are not always the commercial flight number.
-- The forecasters are deliberately simple baselines; the pipeline is the point.
-- The agent card `capabilities.extensions` shape follows our reading of the badge docs and should be validated with `/v1/verify-agent-card` once registered.
-- Protocol-Level Locks (escrow) are on Concordium's roadmap, not live; today the underwriter pays from its own account.
+## Repository map
+`api/index.mjs` Vercel entry · `src/api` router + settlement · `src/chain` payments, sponsor, settle, anchor, ZK gate · `src/oracle` touchdown + verdict + sources · `src/forecaster` models + scoring · `web/` React UI · `scripts/` doctor + agent registration · `.github/workflows` tests + 5-minute settlement tick.
 
 MIT licensed.

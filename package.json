@@ -8,13 +8,28 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
     "start": "node src/server.mjs",
     "test": "node --test \"test/*.test.mjs\"",
-    "cards": "node scripts/build-cards.mjs",
+    
+    "doctor": "node scripts/doctor.mjs",
+    "register-agents": "node scripts/register-agents.mjs",
     "anchor": "node scripts/anchor.mjs"
   },
   "dependencies": {
+    "@concordium/browser-wallet-api-helpers": "^3.3.0",
+    "@concordium/verification-web-ui": "^0.2.1",
     "@concordium/web-sdk": "^12.1.0",
-    "@grpc/grpc-js": "^1.14.7"
+    "@grpc/grpc-js": "^1.14.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
   }
 }
