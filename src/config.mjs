@@ -34,6 +34,14 @@ export const config = {
   payout: Number(e.PAYOUT_AMOUNT || 20),
   loading: Number(e.PREMIUM_LOADING || 1.15),
 
+  // Risk limits: the desk pays claims from its own balance, so open exposure is capped against it.
+  risk: {
+    maxExposureRatio: Number(e.MAX_EXPOSURE_RATIO || 0.6),   // open payouts may not exceed this share of the desk balance
+    maxPerAirport: Number(e.MAX_OPEN_PER_AIRPORT || 4),      // correlated risk: one storm delays many flights into one hub
+    maxPerWallet: Number(e.MAX_OPEN_PER_WALLET || 3),        // adverse selection: limit how much one buyer can pile on
+    minEtaMin: Number(e.MIN_ETA_MIN || 12),                  // purchase cutoff before the predicted landing
+    reserveFloorCcd: Number(e.RESERVE_FLOOR_CCD || 50),      // never quote if the desk would fall below this after all open payouts
+  },
   sessionSecret: e.SESSION_SECRET || '',
   cronSecret: e.CRON_SECRET || '',
   requireGate: e.REQUIRE_ZK_GATE !== '0',

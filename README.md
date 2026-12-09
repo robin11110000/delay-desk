@@ -41,6 +41,9 @@ Pick a flight that is in the air right now. A **forecaster agent** prices the ri
 - **Two sources must agree** within 10 minutes. Otherwise `REVIEW`; an unresolved review refunds the premium after 6 hours; no observation within 24 hours refunds it too. A single-source delay without FAA corroboration never pays silently.
 - The terms (including these rules) are hashed and anchored when the policy is issued, so the rules cannot change afterwards.
 
+## Risk controls (the desk is the counterparty)
+The desk pays claims from its own balance, so quoting is gated by `src/risk.mjs`: open payouts are capped at 60% of the desk balance, a reserve floor is kept, open policies per destination airport are capped (storms and ground stops delay many flights at once), open policies per wallet are capped and purchases close 12 minutes before the predicted landing (informed late buyers). The **Agents & audit** tab shows balance, worst case, concentration, capacity and the realised loss ratio. All limits are env vars (`MAX_EXPOSURE_RATIO`, `MAX_OPEN_PER_AIRPORT`, `MAX_OPEN_PER_WALLET`, `MIN_ETA_MIN`, `RESERVE_FLOOR_CCD`). Storage writes are compare-and-set, and settlement claims a policy before paying, so a race can neither lose a policy nor pay twice.
+
 ## Honest limits
 - Forecasters are simple, transparent heuristics (a prior plus FAA delays); the accountability pipeline is the point.
 - ADS-B is community data: coverage gaps are handled conservatively (review/refund) but not eliminated. Scheduled-time data has no open source, hence the ETA-at-purchase baseline.
@@ -52,7 +55,7 @@ Pick a flight that is in the air right now. A **forecaster agent** prices the ri
 ```
 npm install
 cp .env.example .env      # see DEPLOY.md for every value
-npm test                  # 31 tests: verdict rules, touchdown, payments, ZK request, sponsoring, full lifecycle with a stubbed chain
+npm test                  # 35 tests: verdict rules, touchdown, payments, ZK request, sponsoring, lifecycle (stubbed chain), risk caps, storage races
 npm run build && npm start   # http://localhost:8787
 npm run doctor            # checks wallet, funds, storage, registry, agents
 ```

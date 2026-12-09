@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AccountAddress } from '@concordium/web-sdk';
 import { config, assetLabel } from '../config.mjs';
-import { Store } from '../store.mjs';
+import { Store, ConflictError } from '../store.mjs';
 import { AuditLog } from '../audit.mjs';
 import { hashObject } from '../lib/hash.mjs';
 import { signToken, verifyToken } from '../lib/session.mjs';
@@ -16,13 +16,21 @@ import { createRequest, checkPresentation } from '../chain/zkgate.mjs';
 import { checkBadge } from '../registry/client.mjs';
 import { leaderboard, calibration } from '../forecaster/scoring.mjs';
 import { settleIfFinal, retryPending } from './settle-policy.mjs';
+import { checkCapacity, solvencyView } from '../risk.mjs';
 
 const ok = (body, status = 200) => ({ status, body });
 const err = (status, message, extra = {}) => ({ status, body: { error: message, ...extra } });
 const validAccount = (a) => { try { AccountAddress.fromBase58(a); return true; } catch { return false; } };
 const RESOLUTION = { taxiAllowanceMin: TAXI_MIN, toleranceMin: 10, minSources: 2, requireFaaCorroboration: true, noDataRefundAfterHours: 24, reviewRefundAfterHours: 6 };
 
-export async function route({ method, path, query = {}, body = {}, headers = {} }) {
+/** Retries a request whose write lost a race (the payment dedupe and settlement claim make replays safe). */
+export async function route(req) {
+  for (let i = 0; ; i++) {
+    try { return await routeOnce(req); } catch (e) { if (!(e instanceof ConflictError) || i >= 3) { if (e instanceof ConflictError) return err(503, 'busy, please retry in a moment'); throw e; } await new Promise((r) => setTimeout(r, 150 * (i + 1) + Math.random() * 200)); }
+  }
+}
+
+async function routeOnce({ method, path, query = {}, body = {}, headers = {} }) {
   const h = (k) => headers[k] ?? headers[k.toLowerCase()];
   const store = await Store.load();
   const audit = new AuditLog(store);
@@ -32,6 +40,7 @@ export async function route({ method, path, query = {}, body = {}, headers = {} 
   if (path === '/api/status') return ok(await status(store));
   if (path === '/api/flights') return ok({ flights: await liveFlights(), thresholds: THRESHOLDS, fetchedAt: new Date().toISOString() });
   if (path === '/api/agents') return ok(await agents());
+  if (path === '/api/solvency') return ok(solvencyView(store, await deps.balance().catch(() => null)));
   if (path === '/api/check-badge') return query.id ? ok(await checkBadge(query.id, query.network).catch((e) => ({ error: e.message }))) : err(400, 'id required');
   if (path === '/api/ledger') {
     const forecasts = store.data.forecasts;
@@ -72,8 +81,10 @@ export async function route({ method, path, query = {}, body = {}, headers = {} 
     if (!THRESHOLDS.includes(thresholdMin)) return err(400, `thresholdMin must be one of ${THRESHOLDS.join(', ')}`);
     const snap = await snapshot(body.flight);
     if (snap.error) return err(400, snap.error);
-    if (!snap.airborne || !snap.etaMinutes || snap.etaMinutes < 10 || !snap.route?.destination) return err(409, 'that flight is not airborne with a known route and at least 10 minutes to go; pick one from the live list');
+    if (!snap.airborne || !snap.etaMinutes || snap.etaMinutes < 1 || !snap.route?.destination) return err(409, 'that flight is not airborne with a known route; pick one from the live list');
     if (snap.etaMinutes > 240) return err(409, 'flight lands in more than 4 hours; pick one landing sooner');
+    const cap = checkCapacity({ store, balanceCcd: await deps.balance().catch(() => null), destination: snap.route.destination.iata, account: body.account, payout: config.payout, etaMinutes: snap.etaMinutes });
+    if (!cap.ok) return err(409, cap.reason, { code: cap.code });
     const nowMs = Date.now();
     const terms = { flight: snap.flight.flight, baselineKind: 'eta-at-purchase', baselineArrivalMs: nowMs + (snap.etaMinutes + TAXI_MIN) * 60_000, thresholdMin, payout: config.payout, asset: assetLabel(), resolution: RESOLUTION };
     const p = priceQuote({ thresholdMin, snap });
@@ -131,7 +142,7 @@ export async function route({ method, path, query = {}, body = {}, headers = {} 
       out.sampled += await sampleForPolicy(store, policy, os).catch(() => 0);
       const r = await resolvePolicy(store, policy);
       policy.lastCheck = { at: new Date().toISOString(), state: r.verdict.state, reason: r.verdict.reason };
-      if ((await settleIfFinal(store, policy, r)).settled) out.settled++;
+      try { if ((await settleIfFinal(store, policy, r)).settled) out.settled++; } catch (e) { if (e instanceof ConflictError) { out.conflict = true; break; } throw e; }
     }
     out.retried = await retryPending(store).catch(() => 0);
     store.data.lastCron = { at: new Date().toISOString(), ...out };

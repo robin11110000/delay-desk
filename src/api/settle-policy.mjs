@@ -6,6 +6,10 @@ import { AuditLog } from '../audit.mjs';
 /** Resolves a final verdict into money movement and anchors the evidence. Idempotent: only runs on ACTIVE policies. */
 export async function settleIfFinal(store, policy, { evidenceHash, verdict, bundle }) {
   if (policy.status !== 'ACTIVE' || !FINAL_STATES.includes(verdict.state)) return { settled: false };
+  // Claim first: persist SETTLING with a version-checked write. If another worker already claimed or changed state,
+  // this throws ConflictError and nothing is paid, so a policy can never be paid twice.
+  policy.status = 'SETTLING'; policy.settlingAt = Date.now();
+  await store.save();
   const log = new AuditLog(store);
   const wants = verdict.state === 'DELAYED' ? { kind: 'payout', amount: policy.payout } : ['CANCELLED', 'NO_DATA'].includes(verdict.state) ? { kind: 'refund', amount: policy.premium } : null;
   policy.verdict = { ...verdict, evidenceHash, evaluatedAt: bundle.evaluatedAt };

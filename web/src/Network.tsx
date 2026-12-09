@@ -5,14 +5,29 @@ import { Acct, Hash, Tx } from './ui';
 export default function Network({ status }: { status: any }) {
   const [ledger, setLedger] = useState<any>(null);
   const [agents, setAgents] = useState<any>(null);
+  const [solv, setSolv] = useState<any>(null);
   const [badge, setBadge] = useState('');
   const [badgeRes, setBadgeRes] = useState<any>(null);
-  useEffect(() => { call('/api/ledger').then(setLedger).catch(() => setLedger({ entries: [], anchors: [], leaderboard: [], verify: {} })); call('/api/agents').then(setAgents).catch(() => setAgents({})); }, []);
+  useEffect(() => { call('/api/ledger').then(setLedger).catch(() => setLedger({ entries: [], anchors: [], leaderboard: [], verify: {} })); call('/api/agents').then(setAgents).catch(() => setAgents({})); call('/api/solvency').then(setSolv).catch(() => setSolv(null)); }, []);
   const ex = status?.explorer ?? '';
   const owned = agents?.owned?.agents ?? [];
 
   return (
     <div className="grid">
+      {solv && <div className="card">
+        <h2>Desk solvency</h2>
+        <p className="sub">The desk pays claims from its own balance, so open exposure is capped. New quotes are refused when a limit would be crossed.</p>
+        <table><tbody>
+          <tr><td>Desk balance</td><td>{solv.balance == null ? '—' : `${fmt(solv.balance, 1)} CCD`}</td></tr>
+          <tr><td>Open policies / exposure (all pay out)</td><td>{solv.openPolicies} / {fmt(solv.openExposure, 1)} CCD</td></tr>
+          <tr><td>Worst-case balance</td><td>{solv.worstCaseBalance == null ? '—' : `${fmt(solv.worstCaseBalance, 1)} CCD`}</td></tr>
+          <tr><td>Capacity left under the cap ({Math.round(solv.limits.maxExposureRatio * 100)}% of balance)</td><td>{solv.capacityLeft == null ? '—' : `${fmt(solv.capacityLeft, 1)} CCD`}</td></tr>
+          <tr><td>Limits</td><td>{solv.limits.maxPerAirport} open per airport · {solv.limits.maxPerWallet} per wallet · closes {solv.limits.minEtaMin} min before landing</td></tr>
+          <tr><td>Sold / premiums / paid out / refunded</td><td>{solv.economics.policiesSold} / {fmt(solv.economics.premiums, 1)} / {fmt(solv.economics.payouts, 1)} / {fmt(solv.economics.refunds, 1)} CCD</td></tr>
+          <tr><td>Loss ratio (closed policies)</td><td>{solv.economics.lossRatio == null ? '—' : fmt(solv.economics.lossRatio * 100, 0) + '%'}</td></tr>
+        </tbody></table>
+        {solv.byAirport.length > 0 && <p className="dim" style={{ marginTop: 10 }}>Concentration: {solv.byAirport.map((a: any) => `${a.airport} ${a.policies}`).join(' · ')}</p>}
+      </div>}
       <div className="card">
         <h2>Accountable agents</h2>
         <p className="sub">Three agents run the desk. Each is an NFT in the Concordium Agent Registry owned by the desk account, whose identity traces to a verified owner. Anyone can check them against the chain.</p>

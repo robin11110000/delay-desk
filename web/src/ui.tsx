@@ -37,7 +37,7 @@ export function mmss(ms: number) {
 }
 
 export const STATE_PILL: Record<string, [string, string]> = {
-  ACTIVE: ['acc', 'Watching flight'], DELAYED: ['ok', 'Delayed · paid out'], ON_TIME: ['', 'On time · no payout'], CANCELLED: ['warn', 'Cancelled · refunded'],
+  ACTIVE: ['acc', 'Watching flight'], SETTLING: ['acc', 'Settling'], DELAYED: ['ok', 'Delayed · paid out'], ON_TIME: ['', 'On time · no payout'], CANCELLED: ['warn', 'Cancelled · refunded'],
   NO_DATA: ['warn', 'No data · refunded'], SETTLEMENT_PENDING: ['warn', 'Settlement retrying'], REVIEW: ['warn', 'Under review'],
 };
 export const StatePill = ({ s }: { s: string }) => { const [c, t] = STATE_PILL[s] ?? ['', s]; return <span className={`pill ${c}`}>{t}</span>; };
